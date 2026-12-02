@@ -86,28 +86,99 @@ def selectionner(offres: list[dict], nombre: int = 4) -> tuple[list[dict], list[
     return retenues, rejets
 
 
+def _deja_dans_autres_onglets() -> set[str]:
+    """Entreprises déjà présentes dans les onglets ESN Strasbourg et Apollo (déjà des cibles spontanées)."""
+    from lib_db import get_db
+    noms = set()
+    with get_db() as conn:
+        for table, col in (("esn_strasbourg", "nom"), ("prospects_apollo", "entreprise")):
+            try:
+                noms |= {_norm(r[0]) for r in conn.execute(f"SELECT {col} FROM {table}").fetchall() if r[0]}
+            except Exception:
+                pass
+    return noms
+
+
+def selectionner_spontanees(cibles: list[dict], nombre: int = 3, deja_pris: set[str] = frozenset()) -> tuple[list[dict], list[str]]:
+    """Candidatures spontanées (start-up / ESN / agence). Mêmes exclusions que les offres,
+    plus : pas une entreprise déjà retenue aujourd'hui côté offres, ni déjà dans les onglets ESN / Apollo."""
+    candidatures = load_candidatures()
+    autres = _deja_dans_autres_onglets()
+    nouvelles, deja, rejets, vues = [], [], [], set(deja_pris)
+
+    for c in cibles:
+        nom = (c.get("entreprise") or "").strip()
+        if not nom:
+            continue
+        cle = _norm(nom)
+        if cle in vues:
+            continue
+        vues.add(cle)
+        if est_blacklistee(nom):
+            rejets.append(f"{nom} — exclue (Crédit Mutuel / Euro-Information)")
+            continue
+        if cle in autres:
+            rejets.append(f"{nom} — déjà dans l'onglet ESN Strasbourg ou Apollo")
+            continue
+        if deja_propose_recemment(nom):
+            rejets.append(f"{nom} — déjà proposée par /chasse ces 30 derniers jours")
+            continue
+        info = info_deja_contacte(nom, candidatures)
+        if info is None:
+            nouvelles.append(c)
+        elif info["cacher"]:
+            rejets.append(f"{nom} — dans le suivi ({info['statut']}, {info['date']}) : trop récent ou process en cours")
+        else:
+            deja.append({**c, "deja_contacte": f"{info['date']} — {info['statut']}"})
+
+    # Une fiche sans aucun moyen de contact ne sert à rien : on garde d'abord celles avec un contact
+    def a_un_contact(x):
+        return bool(x.get("contact_email") or x.get("contact_linkedin"))
+    ordre = [x for x in nouvelles if a_un_contact(x)] + [x for x in deja if a_un_contact(x)] \
+          + [x for x in nouvelles if not a_un_contact(x)] + [x for x in deja if not a_un_contact(x)]
+    return ordre[:nombre], rejets
+
+
+def _afficher(titre: str, retenues: list[dict], demandees: int, rejets: list[str], n: int):
+    print(f"{titre} : {n} ajoutée(s) dans l'onglet « Chasse du jour »")
+    for e in retenues:
+        badge = f"  [déjà contacté {e['deja_contacte']}]" if e.get("deja_contacte") else "  [nouvelle]"
+        detail = e.get("poste") or e.get("categorie") or ""
+        contact = f" · contact : {e['contact_nom']}" if e.get("contact_nom") else ""
+        email = f" ({e['contact_email']})" if e.get("contact_email") else ""
+        lieu = ", ".join(x for x in (e.get("localisation"), e.get("source")) if x)
+        print(f"  + {e['entreprise']} — {detail}{f' ({lieu})' if lieu else ''}{contact}{email}{badge}")
+    if len(retenues) < demandees:
+        print(f"  ! Seulement {len(retenues)} retenue(s) sur {demandees} demandées")
+    if rejets:
+        print("  Écartées :")
+        for r in rejets:
+            print(f"    - {r}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("fichier")
-    parser.add_argument("--nombre", type=int, default=4)
+    parser.add_argument("--nombre", type=int, default=4, help="offres publiées à garder")
+    parser.add_argument("--spontanees", type=int, default=3, help="candidatures spontanées à garder")
     args = parser.parse_args()
 
     with open(args.fichier, encoding="utf-8-sig") as f:
-        offres = json.load(f)
+        data = json.load(f)
+    # Ancien format : une simple liste d'offres
+    offres = data if isinstance(data, list) else data.get("offres", [])
+    spontanees = [] if isinstance(data, list) else data.get("spontanees", [])
 
     retenues, rejets = selectionner(offres, args.nombre)
-    n = ajouter(retenues)
+    n = ajouter(retenues, "offre")
+    _afficher("Offres publiées", retenues, args.nombre, rejets, n)
 
-    print(f"Chasse du jour : {n} entreprise(s) ajoutée(s) dans l'onglet « Chasse du jour »")
-    for e in retenues:
-        badge = f"  [déjà contacté {e['deja_contacte']}]" if e.get("deja_contacte") else "  [nouvelle]"
-        print(f"  + {e['entreprise']} — {e.get('poste', '')} ({e.get('localisation', '')}, {e.get('source', '')}){badge}")
-    if len(retenues) < args.nombre:
-        print(f"  ! Seulement {len(retenues)} entreprise(s) retenue(s) sur {args.nombre} demandées")
-    if rejets:
-        print("Écartées :")
-        for r in rejets:
-            print(f"  - {r}")
+    if spontanees or not isinstance(data, list):
+        pris = {_norm(e["entreprise"]) for e in retenues}
+        ret_sp, rej_sp = selectionner_spontanees(spontanees, args.spontanees, pris)
+        n_sp = ajouter(ret_sp, "spontanee")
+        print()
+        _afficher("Candidatures spontanées", ret_sp, args.spontanees, rej_sp, n_sp)
 
 
 if __name__ == "__main__":

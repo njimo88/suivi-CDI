@@ -709,16 +709,45 @@ def api_chasse_marquer():
         return jsonify({"ok": False, "msg": "Entreprise introuvable"}), 404
     suivi = None
     if statut == "contacte":
+        spontanee = (e.get("type") or "offre") == "spontanee"
+        canal = data.get("canal")  # "email" ou "linkedin" pour une candidature spontanée
+        if spontanee:
+            contact = " ".join(x for x in (
+                e.get("contact_nom") or "",
+                f"({e['contact_titre']})" if e.get("contact_titre") else "",
+                e.get("contact_email") or "",
+            ) if x).strip()
+            if canal == "email" and e.get("contact_email"):
+                canal_txt = f"Canal : Gmail ({e['contact_email']}). "
+            elif canal == "linkedin":
+                canal_txt = f"Canal : LinkedIn ({e.get('contact_nom') or 'message'}). "
+            else:
+                canal_txt = ""
+            poste = "Candidature spontanée"
+            source = f"Candidature spontanée ({e.get('categorie') or 'chasse'})"
+            commentaire = (f"[{date.today().strftime('%d/%m/%Y')}] {canal_txt}Candidature spontanée "
+                           f"envoyée depuis la Chasse du jour. {e.get('raison') or ''}").strip()
+        else:
+            contact, poste = "", e.get("poste") or ""
+            source = e.get("source") or "Chasse du jour"
+            commentaire = f"[{date.today().strftime('%d/%m/%Y')}] Contactée depuis la Chasse du jour. {e.get('raison') or ''}".strip()
         ok_x, msg_x, new_id = ajouter_programmatic(
             entreprise=e["entreprise"],
-            poste=e.get("poste") or "",
+            poste=poste,
             localisation=e.get("localisation") or "Strasbourg",
             type_poste="Hybride",
-            contact="",
-            source=e.get("source") or "Chasse du jour",
+            contact=contact,
+            source=source,
             stack="",
-            commentaires=f"[{date.today().strftime('%d/%m/%Y')}] Contactée depuis la Chasse du jour. {e.get('raison') or ''}".strip(),
+            commentaires=commentaire,
         )
+        if not ok_x and new_id is None and msg_x.startswith("Doublon"):
+            # Entreprise déjà suivie (ex. contactée il y a > 30 jours) : on relance la fiche existante
+            ok_x, msg_x = update_programmatic(
+                entreprise_or_id=e["entreprise"],
+                statut="1er contact",
+                commentaire=f"Recontactée depuis la Chasse du jour — {e.get('poste') or ''}. {e.get('raison') or ''}".strip(),
+            )
         suivi = {"ok": ok_x, "msg": msg_x, "id": new_id}
     ok = chasse_marquer(chasse_id, statut)
     return jsonify({"ok": ok, "suivi": suivi})

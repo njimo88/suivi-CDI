@@ -160,6 +160,13 @@ def init_db():
         if "ville" not in cols:
             conn.execute("ALTER TABLE contacts_linkedin ADD COLUMN ville TEXT")
         conn.execute("DROP TABLE IF EXISTS missions_freelance")
+        # Chasse du jour : candidatures spontanées (start-up / ESN / agence), ajout du 02/12/2026
+        cols_ch = {row[1] for row in conn.execute("PRAGMA table_info(chasse_entreprises)").fetchall()}
+        for col in ("type", "categorie", "contact_nom", "contact_titre",
+                    "contact_linkedin", "contact_email", "message"):
+            if col not in cols_ch:
+                conn.execute(f"ALTER TABLE chasse_entreprises ADD COLUMN {col} TEXT")
+        conn.execute("UPDATE chasse_entreprises SET type='offre' WHERE type IS NULL")
 
 
 # ── Candidatures ──────────────────────────────────────────────────────────────

@@ -2116,7 +2116,7 @@ DJILLY Nedjmeddine</p>
       <div class="agenda-header">
         <div>
           <h1 class="dash-greeting">Chasse du jour</h1>
-          <p class="dash-sub">4 entreprises qui recrutent un dev à Strasbourg, trouvées sur HelloWork, WTTJ et LinkedIn. Lance <span class="cmd-box">/chasse</span> dans Claude Code pour en avoir de nouvelles.</p>
+          <p class="dash-sub">Chaque jour : 4 offres de dev à Strasbourg (HelloWork, WTTJ, LinkedIn) et 3 candidatures spontanées (start-up, ESN ou agence). Lance <span class="cmd-box">/chasse</span> dans Claude Code pour en avoir de nouvelles.</p>
         </div>
       </div>
       <div id="chasse-list"></div>
@@ -3128,14 +3128,17 @@ async function chargerChasse() {
   if (!list) return;
 
   if (!data.entreprises.length) {
-    list.innerHTML = `<div class="empty">Aucune entreprise à contacter. Lance <span class="cmd-box">/chasse</span> dans Claude Code pour en trouver 4 nouvelles.</div>`;
+    list.innerHTML = `<div class="empty">Rien à contacter. Lance <span class="cmd-box">/chasse</span> dans Claude Code : 4 offres publiées et 3 candidatures spontanées.</div>`;
     return;
   }
 
   const ico = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
   const liIco = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>';
 
-  list.innerHTML = data.entreprises.map(e => `
+  const offres     = data.entreprises.filter(e => (e.type || "offre") !== "spontanee");
+  const spontanees = data.entreprises.filter(e => e.type === "spontanee");
+
+  const carteOffre = e => `
     <div class="offre-card" id="chasse-${e.id}">
       <div class="offre-header">
         <div class="offre-info">
@@ -3158,14 +3161,61 @@ async function chargerChasse() {
         <button class="btn btn-quiet" onclick="marquerChasse('${e.id}','ignore')">Ignorer</button>
       </div>
       <div class="offre-date-row">Trouvée le ${esc(e.date_ajout || "")}${e.date_publication ? ` · offre publiée le ${esc(e.date_publication)}` : ""}</div>
-    </div>`).join("");
+    </div>`;
+
+  const carteSpontanee = e => `
+    <div class="offre-card" id="chasse-${e.id}">
+      <div class="offre-header">
+        <div class="offre-info">
+          <div class="offre-name">${esc(e.entreprise)}</div>
+          <div class="offre-poste">${e.contact_nom ? esc(e.contact_nom) + (e.contact_titre ? " · " + esc(e.contact_titre) : "") : "Contact à trouver"}</div>
+        </div>
+      </div>
+      <div class="offre-meta">
+        ${e.categorie ? `<span class="offre-meta-tag omt-new">${esc(e.categorie)}</span>` : ""}
+        ${e.localisation ? `<span class="offre-meta-tag omt-loc">${esc(e.localisation)}</span>` : ""}
+        ${e.deja_contacte ? "" : `<span class="offre-meta-tag omt-cdi">Jamais contactée</span>`}
+      </div>
+      ${e.deja_contacte ? `<div class="offre-deja">Déjà contacté le ${esc(e.deja_contacte)}</div>` : ""}
+      ${e.raison ? `<div class="card-meta" style="margin-bottom:10px">${esc(e.raison)}</div>` : ""}
+      ${e.contact_email ? `<div class="card-meta" style="margin-bottom:10px">Email pro : <strong style="user-select:all">${esc(e.contact_email)}</strong>
+          <button class="copy-btn" style="position:static;margin-left:8px;min-height:26px;padding:0 10px" onclick="copierTexteChasse(this,${JSON.stringify(e.contact_email).replace(/"/g, "&quot;")})">Copier</button></div>` : ""}
+      ${e.message ? `<div class="linkedin-msg-box" style="position:relative;white-space:pre-wrap;margin-bottom:12px">${esc(e.message)}<button class="copy-btn" style="position:absolute;top:8px;right:8px" onclick="copierTexteChasse(this, this.parentElement.firstChild.textContent)">Copier</button></div>` : ""}
+      <div class="offre-actions-row">
+        ${e.contact_linkedin ? `<a class="btn btn-primary" href="${esc(e.contact_linkedin)}" target="_blank" rel="noopener">${liIco} Profil de ${esc((e.contact_nom || "").split(" ")[0] || "contact")}</a>` : ""}
+        <a class="btn-voir" href="${_lienLinkedinEntreprise(e.entreprise)}" target="_blank" rel="noopener">Trouver sur LinkedIn ${ico}</a>
+        ${e.contact_email ? `<button class="btn btn-green" onclick="marquerChasse('${e.id}','contacte','email')">Envoyé par email</button>` : ""}
+        <button class="btn btn-green" onclick="marquerChasse('${e.id}','contacte','linkedin')">Envoyé sur LinkedIn</button>
+        <button class="btn btn-quiet" onclick="marquerChasse('${e.id}','ignore')">Ignorer</button>
+      </div>
+      <div class="offre-date-row">Trouvée le ${esc(e.date_ajout || "")} · candidature spontanée</div>
+    </div>`;
+
+  const titre = (t, n, sous) => `<div class="section-header" style="margin:${n === null ? "0" : "28px"} 0 12px"><div class="section-title">${t}</div><span class="section-count">${n ?? 0}</span>${sous ? `<span class="card-meta" style="margin-left:8px">${sous}</span>` : ""}</div>`;
+
+  list.innerHTML =
+    titre("Offres publiées", offres.length, "") .replace('margin:28px', 'margin:0') +
+    (offres.length ? offres.map(carteOffre).join("") : `<div class="empty">Aucune offre à contacter aujourd'hui.</div>`) +
+    titre("Candidatures spontanées", spontanees.length, "start-up, ESN ou agence, sans offre publiée") +
+    (spontanees.length ? spontanees.map(carteSpontanee).join("") : `<div class="empty">Aucune candidature spontanée en attente. Le prochain <span class="cmd-box">/chasse</span> en ajoutera 3.</div>`);
 }
 
-async function marquerChasse(id, statut) {
+async function copierTexteChasse(btn, texte) {
+  try {
+    await navigator.clipboard.writeText(texte);
+    btn.textContent = "Copié";
+    btn.classList.add("copied");
+    setTimeout(() => { btn.textContent = "Copier"; btn.classList.remove("copied"); }, 1500);
+  } catch (e) {
+    toast("Copie impossible, sélectionne le texte à la main", "err");
+  }
+}
+
+async function marquerChasse(id, statut, canal) {
   const r = await fetch("/api/chasse/marquer", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({id, statut})
+    body: JSON.stringify({id, statut, canal})
   });
   const data = await r.json();
   if (!data.ok) { toast(data.msg || "Erreur", "err"); return; }

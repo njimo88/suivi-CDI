@@ -31,7 +31,8 @@ def deja_propose_recemment(entreprise: str, jours: int = 30) -> bool:
     return any(normaliser_entreprise(r["entreprise"]) == nom for r in rows)
 
 
-def ajouter(entreprises: list[dict]) -> int:
+def ajouter(entreprises: list[dict], type_: str = "offre") -> int:
+    """type_ = "offre" (offre publiée) ou "spontanee" (candidature spontanée)."""
     init_db()
     today = date.today().isoformat()
     n = 0
@@ -41,13 +42,18 @@ def ajouter(entreprises: list[dict]) -> int:
                 conn.execute(
                     """INSERT INTO chasse_entreprises
                        (id, entreprise, poste, localisation, source, url_offre, date_publication,
-                        raison, deja_contacte, statut, date_ajout)
-                       VALUES (?,?,?,?,?,?,?,?,?, 'a_contacter', ?)""",
+                        raison, deja_contacte, statut, date_ajout,
+                        type, categorie, contact_nom, contact_titre, contact_linkedin,
+                        contact_email, message)
+                       VALUES (?,?,?,?,?,?,?,?,?, 'a_contacter', ?, ?,?,?,?,?,?,?)""",
                     (
                         _id(e["entreprise"]), e["entreprise"], e.get("poste") or "",
                         e.get("localisation") or "", e.get("source") or "",
                         e.get("url") or "", e.get("date_publication") or "",
                         e.get("raison") or "", e.get("deja_contacte") or "", today,
+                        type_, e.get("categorie") or "", e.get("contact_nom") or "",
+                        e.get("contact_titre") or "", e.get("contact_linkedin") or "",
+                        e.get("contact_email") or "", e.get("message") or "",
                     ),
                 )
                 n += 1
