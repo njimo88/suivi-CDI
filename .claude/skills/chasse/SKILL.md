@@ -1,13 +1,14 @@
 ---
 name: chasse
-description: Chasse du jour — lit HelloWork, Welcome to the Jungle et LinkedIn avec playwright-cli dans le Chrome déjà ouvert de Nedjmeddine, trouve 4 entreprises qui recrutent un développeur à Strasbourg et 3 cibles de candidature spontanée (start-up, ESN ou agence, avec le bon contact et son email pro via ContactOut), puis remplit l'onglet « Chasse du jour » de l'app suivi CDI. À lancer chaque jour avec /chasse.
+description: Chasse du jour — lit HelloWork, Welcome to the Jungle et LinkedIn avec playwright-cli dans le Chrome déjà ouvert de Nedjmeddine, trouve 4 entreprises qui recrutent un développeur à Strasbourg, 2 offres en full remote (LinkedIn + WeLoveDevs) et 3 cibles de candidature spontanée (start-up, ESN ou agence, avec le bon contact et son email pro via ContactOut), puis remplit l'onglet « Chasse du jour » de l'app suivi CDI. À lancer chaque jour avec /chasse.
 ---
 
-# /chasse — 4 offres + 3 candidatures spontanées par jour
+# /chasse — 4 offres + 2 full remote + 3 candidatures spontanées par jour
 
 But : chaque jour, remplir l'onglet **Chasse du jour** de l'app (http://localhost:5000) avec :
 
 - **4 offres publiées** : des entreprises qui recrutent un développeur à Strasbourg et environs (Schiltigheim, Illkirch, Lingolsheim, Entzheim…) ;
+- **2 offres full remote** : des CDI de développeur en télétravail complet, partout en France ;
 - **3 candidatures spontanées** : une **start-up**, une **ESN** et une **agence web/digitale** de Strasbourg et environs, sans offre publiée, avec la bonne personne à contacter (CTO, fondateur, dirigeant, responsable d'agence ou recruteur), son profil LinkedIn, son email pro si ContactOut le donne, et un message prêt à copier.
 
 Toujours **de préférence des entreprises absentes du suivi** (le script s'en charge).
@@ -66,6 +67,24 @@ cd "$TEMP" && playwright-cli -s=chasse --raw eval "JSON.stringify([...document.q
 ```
 
 Si un site affiche une page de connexion, un captcha ou rien d'exploitable : le noter, passer au site suivant, et le signaler dans le compte rendu. Ne jamais résoudre un captcha ni se connecter à la place de Nedjmeddine.
+
+## Étape 2 bis — Offres full remote (France)
+
+Deux sources, une seule page chacune, dans le même onglet. D'abord LinkedIn : CDI, full stack, **France**, filtre **Télétravail** (`f_WT=2`), 14 derniers jours :
+
+```bash
+cd "$TEMP" && playwright-cli -s=chasse goto 'https://www.linkedin.com/jobs/search/?keywords=d%C3%A9veloppeur%20full%20stack&location=France&f_JT=F&f_WT=2&f_TPR=r1209600'
+```
+
+Lire la page avec le même extracteur de texte. Garder seulement les offres affichées **« Télétravail »** (pas « Hybride » ni « Sur site ») et ouvertes depuis la France.
+
+Puis **WeLoveDevs**, page dédiée aux offres dev en CDI **100 % télétravail** (salaire et expérience demandée affichés), dans le même onglet :
+
+```bash
+cd "$TEMP" && playwright-cli -s=chasse goto 'https://welovedevs.com/app/fr/emploi-teletravail'
+```
+
+Lire avec le même extracteur (attendre 6 s). Garder les offres marquées « 100% télétravail » et dont l'expérience demandée est de **3 ans ou moins** (écarter « ≥ 5 ans », « ≥ 7 ans »…). En complément, les offres marquées « Télétravail total » dans les matchs WTTJ déjà lus comptent aussi.
 
 ## Étape 3 — Candidatures spontanées : start-up, ESN, agence
 
@@ -134,6 +153,8 @@ Profil : Nedjmeddine, développeur Full Stack junior (2 ans d'alternance), stack
 - **Prioriser** : stack qui correspond, poste junior ou sans niveau précisé, publié récemment, « Soyez l'un des premiers candidats », entreprise finale (pas ESN) quand c'est possible.
 - **Écarter d'office** : senior, lead, confirmé, expert, architecte, alternance, stage ; COBOL/mainframe ; postes non dev (business developer, chef de projet, commercial…) ; Crédit Mutuel / Euro-Information / CIC.
 
+**Remote** : mêmes règles que les offres, classées de la plus à la moins pertinente (5 à 8 si possible), `localisation` = « Full remote (France) ».
+
 **Spontanées** : toutes les cibles retenues à l'étape 3, la meilleure en premier.
 
 Ne pas filtrer soi-même sur le suivi : le script s'en charge. Écrire le fichier dans le scratchpad de la session (UTF-8) :
@@ -149,6 +170,17 @@ Ne pas filtrer soi-même sur le suivi : le script s'en charge. Écrire le fichie
       "url": "https://... (vide si inconnu)",
       "date_publication": "2026-11-24 (vide si inconnue)",
       "raison": "Une phrase : pourquoi ça colle (stack, fraîcheur, réseau…)"
+    }
+  ],
+  "remote": [
+    {
+      "entreprise": "Nom exact de l'entreprise",
+      "poste": "Intitulé du poste",
+      "localisation": "Full remote (France)",
+      "source": "LinkedIn",
+      "url": "",
+      "date_publication": "2026-12-03",
+      "raison": "Une phrase : pourquoi ça colle"
     }
   ],
   "spontanees": [
@@ -177,7 +209,7 @@ Depuis la racine du projet :
 cd "/c/Users/d-nji/Desktop/suivi-CDI-repo" && PYTHONIOENCODING=utf-8 py -3 scripts/chasse_import.py "<chemin du JSON>"
 ```
 
-Le script garde **4 offres** et **3 spontanées** : d'abord les entreprises **absentes du suivi**, puis seulement s'il en manque, celles déjà contactées **il y a plus de 30 jours et sans process en cours** (avec un badge « Déjà contacté le … »). Il écarte aussi ce que `/chasse` a déjà proposé depuis 30 jours, et pour les spontanées, les entreprises déjà présentes dans les onglets **ESN Strasbourg** et **Apollo**. Les spontanées avec un contact (email ou profil) passent devant.
+Le script garde **4 offres**, **2 full remote** et **3 spontanées** : d'abord les entreprises **absentes du suivi**, puis seulement s'il en manque, celles déjà contactées **il y a plus de 30 jours et sans process en cours** (avec un badge « Déjà contacté le … »). Il écarte aussi ce que `/chasse` a déjà proposé depuis 30 jours, et pour les spontanées, les entreprises déjà présentes dans les onglets **ESN Strasbourg** et **Apollo**. Les spontanées avec un contact (email ou profil) passent devant.
 
 S'il manque des offres : une deuxième recherche LinkedIn avec d'autres mots-clés (`développeur .NET`, `développeur PHP`, `développeur Angular`), une seule page, puis relancer l'import. S'il manque des spontanées : le dire dans le compte rendu, sans dépasser la limite de 6 profils.
 
@@ -185,6 +217,7 @@ S'il manque des offres : une deuxième recherche LinkedIn avec d'autres mots-cl�
 
 Court, en français :
 - les 4 offres (poste, lieu, source, pourquoi), en signalant celles déjà dans le suivi ;
+- les 2 offres full remote (poste, entreprise, source) ;
 - les 3 candidatures spontanées (entreprise, type, contact, email trouvé ou non) ;
 - les sites ou recherches qui n'ont rien donné, s'il y en a ;
 - rappeler que tout est dans l'onglet **Chasse du jour** (http://localhost:5000) : pour les spontanées, copier le message, l'envoyer soi-même par email ou LinkedIn, puis cliquer **Envoyé par email** ou **Envoyé sur LinkedIn** (ajoute au suivi en « 1er contact » avec le canal).

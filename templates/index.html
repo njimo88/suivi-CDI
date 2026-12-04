@@ -2116,7 +2116,7 @@ DJILLY Nedjmeddine</p>
       <div class="agenda-header">
         <div>
           <h1 class="dash-greeting">Chasse du jour</h1>
-          <p class="dash-sub">Chaque jour : 4 offres de dev à Strasbourg (HelloWork, WTTJ, LinkedIn) et 3 candidatures spontanées (start-up, ESN ou agence). Lance <span class="cmd-box">/chasse</span> dans Claude Code pour en avoir de nouvelles.</p>
+          <p class="dash-sub">Chaque jour : 4 offres de dev à Strasbourg (HelloWork, WTTJ, LinkedIn), 2 offres en full remote et 3 candidatures spontanées (start-up, ESN ou agence). Lance <span class="cmd-box">/chasse</span> dans Claude Code pour en avoir de nouvelles.</p>
         </div>
       </div>
       <div id="chasse-list"></div>
@@ -2869,8 +2869,6 @@ Je recherche un poste de développeur Full Stack, basé à {ville}. J'ai fait de
 
 J'ai vu que {entreprise} recrute des consultants IT. Est-ce que vous avez des besoins en développement en ce moment ?
 
-Je peux vous transmettre mon CV avec plaisir.
-
 Bien cordialement,
 Nedjmeddine Djilly`;
 
@@ -3128,14 +3126,15 @@ async function chargerChasse() {
   if (!list) return;
 
   if (!data.entreprises.length) {
-    list.innerHTML = `<div class="empty">Rien à contacter. Lance <span class="cmd-box">/chasse</span> dans Claude Code : 4 offres publiées et 3 candidatures spontanées.</div>`;
+    list.innerHTML = `<div class="empty">Rien à contacter. Lance <span class="cmd-box">/chasse</span> dans Claude Code : 4 offres à Strasbourg, 2 en full remote et 3 candidatures spontanées.</div>`;
     return;
   }
 
   const ico = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
   const liIco = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>';
 
-  const offres     = data.entreprises.filter(e => (e.type || "offre") !== "spontanee");
+  const offres     = data.entreprises.filter(e => (e.type || "offre") === "offre");
+  const remote     = data.entreprises.filter(e => e.type === "remote");
   const spontanees = data.entreprises.filter(e => e.type === "spontanee");
 
   const carteOffre = e => `
@@ -3194,8 +3193,10 @@ async function chargerChasse() {
   const titre = (t, n, sous) => `<div class="section-header" style="margin:${n === null ? "0" : "28px"} 0 12px"><div class="section-title">${t}</div><span class="section-count">${n ?? 0}</span>${sous ? `<span class="card-meta" style="margin-left:8px">${sous}</span>` : ""}</div>`;
 
   list.innerHTML =
-    titre("Offres publiées", offres.length, "") .replace('margin:28px', 'margin:0') +
+    titre("Offres à Strasbourg", offres.length, "") .replace('margin:28px', 'margin:0') +
     (offres.length ? offres.map(carteOffre).join("") : `<div class="empty">Aucune offre à contacter aujourd'hui.</div>`) +
+    titre("Full remote", remote.length, "CDI en télétravail complet, partout en France") +
+    (remote.length ? remote.map(carteOffre).join("") : `<div class="empty">Aucune offre full remote aujourd'hui.</div>`) +
     titre("Candidatures spontanées", spontanees.length, "start-up, ESN ou agence, sans offre publiée") +
     (spontanees.length ? spontanees.map(carteSpontanee).join("") : `<div class="empty">Aucune candidature spontanée en attente. Le prochain <span class="cmd-box">/chasse</span> en ajoutera 3.</div>`);
 }

@@ -161,6 +161,7 @@ def main():
     parser.add_argument("fichier")
     parser.add_argument("--nombre", type=int, default=4, help="offres publiées à garder")
     parser.add_argument("--spontanees", type=int, default=3, help="candidatures spontanées à garder")
+    parser.add_argument("--remote", type=int, default=2, help="offres full remote à garder")
     args = parser.parse_args()
 
     with open(args.fichier, encoding="utf-8-sig") as f:
@@ -168,13 +169,22 @@ def main():
     # Ancien format : une simple liste d'offres
     offres = data if isinstance(data, list) else data.get("offres", [])
     spontanees = [] if isinstance(data, list) else data.get("spontanees", [])
+    remote = [] if isinstance(data, list) else data.get("remote", [])
 
     retenues, rejets = selectionner(offres, args.nombre)
     n = ajouter(retenues, "offre")
     _afficher("Offres publiées", retenues, args.nombre, rejets, n)
+    pris = {_norm(e["entreprise"]) for e in retenues}
+
+    if remote or not isinstance(data, list):
+        # Full remote (France) : mêmes règles que les offres, sans reprendre une entreprise déjà retenue
+        ret_rm, rej_rm = selectionner([o for o in remote if _norm(o.get("entreprise") or "") not in pris], args.remote)
+        n_rm = ajouter(ret_rm, "remote")
+        print()
+        _afficher("Offres full remote", ret_rm, args.remote, rej_rm, n_rm)
+        pris |= {_norm(e["entreprise"]) for e in ret_rm}
 
     if spontanees or not isinstance(data, list):
-        pris = {_norm(e["entreprise"]) for e in retenues}
         ret_sp, rej_sp = selectionner_spontanees(spontanees, args.spontanees, pris)
         n_sp = ajouter(ret_sp, "spontanee")
         print()

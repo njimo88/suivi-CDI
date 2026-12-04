@@ -32,7 +32,6 @@ def generer_message(prenom: str, entreprise: str) -> str:
         f"J'ai fait deux ans d'alternance en développement logiciel et une expérience en freelance, "
         f"et je recherche une nouvelle mission.\n\n"
         f"Est-ce {elision}{entreprise} a des besoins en développement en ce moment ?\n\n"
-        f"Je peux vous transmettre mon CV avec plaisir.\n\n"
         f"Bien cordialement,\n"
         f"DJILLY Nedjmeddine"
     )

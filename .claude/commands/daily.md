@@ -189,8 +189,6 @@ Je termine actuellement mon alternance en développement logiciel sur Strasbourg
 
 J'ai vu que [Entreprise] recrute des consultants IT sur Strasbourg. Est-ce que vous avez des besoins en développement en ce moment ?
 
-Je peux vous transmettre mon CV avec plaisir.
-
 Bien cordialement,
 Nedjmeddine Djilly
 ```

@@ -337,7 +337,6 @@ def _generer_message(prenom: str, nom: str, entreprise: str, villes: list = None
         f"{salut}\n\n"
         f"{recherche}\n\n"
         f"Est-ce {elision}{ent} a des besoins en développement en ce moment ?\n\n"
-        f"Je peux vous transmettre mon CV avec plaisir.\n\n"
         f"Bien cordialement,\n"
         f"DJILLY Nedjmeddine"
     )
